@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b2e4f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cosecha">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Calculadora de Cosecha</title>
+<style>
+:root{
+  --navy:#0b2e4f; --navy2:#12406b; --green:#2e9e5b; --grey:#e4e7eb; --line:#c9ced6;
+  --ink:#14202e; --mute:#5b6878; --bg:#f3f5f7; --bad:#c0392b;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.app{max-width:480px;margin:0 auto;padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+
+/* Pantalla de resultados (como el display de una calculadora) */
+.display{position:sticky;top:0;z-index:5;background:linear-gradient(180deg,var(--navy),var(--navy2));
+  color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 14px;border-radius:0 0 18px 18px;
+  box-shadow:0 4px 14px rgba(11,46,79,.35)}
+.topbar{display:flex;justify-content:space-between;align-items:center;font-size:13px;opacity:.9}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.14);font-size:12px}
+.dot{width:8px;height:8px;border-radius:50%;background:#58d68d}
+.offline .dot{background:#f5b041}
+.main-label{margin-top:8px;font-size:13px;opacity:.85}
+.main-value{font-size:64px;font-weight:700;line-height:1;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.main-value small{font-size:18px;font-weight:500;opacity:.8;letter-spacing:0;margin-left:6px}
+.sub{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.sub div{background:rgba(255,255,255,.1);border-radius:10px;padding:8px 8px 7px}
+.sub span{display:block;font-size:11px;opacity:.8}
+.sub b{font-size:20px;font-variant-numeric:tabular-nums}
+
+/* Entradas */
+section{margin:16px 12px 0}
+h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0 4px 8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 10px 6px}
+.field.wide{grid-column:1/-1}
+.field label{display:block;font-size:12px;color:var(--mute)}
+.field .row{display:flex;align-items:baseline;gap:6px;margin-top:2px}
+.field input,.field select{width:100%;border:0;border-radius:8px;background:var(--grey);
+  font:600 22px system-ui,sans-serif;padding:8px 10px;color:var(--ink);font-variant-numeric:tabular-nums;min-height:46px}
+.field input:focus,.field select:focus{outline:3px solid var(--green);background:#fff}
+.field .unit{font-size:13px;color:var(--mute);white-space:nowrap;min-width:38px}
+.field.bad input{outline:2px solid var(--bad);background:#fdecea}
+.field select{font-size:17px}
+.field input.txt{font-size:17px;font-weight:500}
+
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.seg button{min-height:54px;border-radius:12px;border:2px solid var(--line);background:var(--grey);
+  font:700 22px system-ui,sans-serif;color:var(--ink)}
+.seg button[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:#fff}
+
+.fixed{font-size:12px;color:var(--mute);margin:10px 6px 0}
+
+/* Detalle */
+details{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+summary{font-weight:600;cursor:pointer}
+.kv{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin-top:8px;font-size:15px}
+.kv span:nth-child(odd){color:var(--mute)}
+.kv span:nth-child(even){font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+
+/* Botones */
+.btn{display:block;width:100%;min-height:52px;border:0;border-radius:12px;font:700 17px system-ui,sans-serif;
+  background:var(--navy);color:#fff;margin-top:10px}
+.btn.green{background:var(--green)}
+.btn.ghost{background:#fff;color:var(--navy);border:2px solid var(--navy)}
+.btn.danger{background:#fff;color:var(--bad);border:2px solid var(--bad)}
+.btn:disabled{opacity:.45}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* Registros */
+.rec{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;display:flex;gap:10px;align-items:center}
+.rec .t{flex:1;min-width:0}
+.rec .t b{display:block;font-size:15px}
+.rec .t span{font-size:13px;color:var(--mute)}
+.rec button{border:0;background:var(--grey);border-radius:8px;min-width:44px;min-height:44px;font-size:18px}
+.empty{color:var(--mute);font-size:14px;padding:6px 4px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  background:#14202e;color:#fff;padding:10px 16px;border-radius:99px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <div class="display" aria-live="polite">
+    <div class="topbar">
+      <b>Calculadora de Cosecha</b>
+      <span class="pill" id="net"><i class="dot"></i><span id="netTxt">En línea</span></span>
+    </div>
+    <div class="main-label">Tractores por cosechadora</div>
+    <div class="main-value" id="rRatio">—<small id="rUnit"></small></div>
+    <div class="sub">
+      <div><span>Total tractores</span><b id="rTotal">—</b></div>
+      <div><span>Cuota (t)</span><b id="rCuota">—</b></div>
+      <div><span>Vagones</span><b id="rVagones">—</b></div>
+    </div>
+  </div>
+
+  <section>
+    <h2>Campo</h2>
+    <div class="grid" id="gCampo"></div>
+  </section>
+
+  <section>
+    <h2>Transporte</h2>
+    <div class="field wide">
+      <label>Tamaño del autovolteo (toneladas)</label>
+      <div class="seg" id="seg">
+        <button type="button" data-v="7" aria-pressed="true">7 t</button>
+        <button type="button" data-v="16" aria-pressed="false">16 t</button>
+      </div>
+    </div>
+    <div class="grid" id="gTrans" style="margin-top:10px"></div>
+  </section>
+
+  <section>
+    <h2>Cuota</h2>
+    <div class="grid" id="gCuota"></div>
+    <p class="fixed">Valores fijos del modelo: cosechadora 36 t/h, distancia de siembra 1.5 m, velocidad máxima 6 km/h, 1 acre = 4,046.86 m².</p>
+  </section>
+
+  <section>
+    <details>
+      <summary>Ver detalle del cálculo</summary>
+      <div class="kv" id="detail"></div>
+    </details>
+    <button class="btn ghost" id="btnReset" type="button">Restablecer valores iniciales</button>
+  </section>
+
+  <section>
+    <h2>Guardar registro</h2>
+    <div class="grid">
+      <div class="field wide"><label>División</label>
+        <select id="mDiv">
+          <option value="">— Seleccionar —</option>
+          <option>Higueral</option><option>Guaymate</option><option>La Higuera</option>
+          <option>Chavón Abajo</option><option>Cuya</option><option>Lechugas</option><option>Baigua</option>
+        </select></div>
+      <div class="field"><label>Frente</label><input class="txt" id="mFrente" type="text" autocomplete="off"></div>
+      <div class="field"><label>Supervisor</label><input class="txt" id="mSup" type="text" autocomplete="off"></div>
+    </div>
+    <button class="btn green" id="btnSave" type="button">Guardar cálculo</button>
+  </section>
+
+  <section>
+    <h2>Registros guardados (<span id="cnt">0</span>)</h2>
+    <div id="list"></div>
+    <div class="btns">
+      <button class="btn" id="btnCsv" type="button">Exportar a Excel</button>
+      <button class="btn ghost" id="btnShare" type="button">Compartir</button>
+    </div>
+    <button class="btn danger" id="btnClear" type="button">Borrar todos los registros</button>
+    <p class="fixed">Los registros se guardan en este teléfono aunque no haya internet. Con conexión, use «Exportar a Excel» o «Compartir» para transferirlos (archivo CSV que abre Excel).</p>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===================== CÁLCULO (puro, sin DOM) ===================== */
+// <calc>
+const K = {
+  ACRE_M2: 4046.8564224,   // m² por acre
+  DIST_SIEMBRA: 1.5,       // m (constante)
+  CAP_TPH: 36,             // t/h de la cosechadora (factor constante)
+  VEL_MAX: 6               // km/h, tope de velocidad de la cosechadora
+};
+function calcular(i){
+  const need = ['dist','surco','tca','vVac','vLle','maniobra','descarga','horas','nCos','vagon','autovolteo'];
+  for (const k of need){ if(!(Number.isFinite(i[k]) && i[k] > 0)) return null; }
+  const mlin   = K.ACRE_M2 / K.DIST_SIEMBRA;                       // m lineales por acre
+  const vel    = Math.min(K.CAP_TPH * mlin / (i.tca * 1000), K.VEL_MAX); // km/h
+  const tphCorte = vel * 1000 * (i.tca / mlin);                    // t/h mientras corta
+  const giros  = mlin / i.surco;                                   // giros por acre
+  const hMan   = giros * i.maniobra / 3600;                        // h de maniobra por acre
+  const hCorte = i.tca / tphCorte;                                 // h de corte por acre
+  const hTot   = hCorte + hMan;
+  const eff    = i.tca / hTot;                                     // t/h cosechadora (con maniobras)
+  const tVac   = i.dist / i.vVac, tLle = i.dist / i.vLle, tDes = i.descarga / 60;
+  const tCarga = i.autovolteo / eff;
+  const ciclo  = tVac + tLle + tDes + tCarga;                      // h por viaje
+  const effTr  = i.autovolteo / ciclo;                             // t/h por tractor
+  const ratio  = eff / effTr;                                      // tractores por cosechadora
+  const tmd    = eff * i.horas;                                    // t por cosechadora por día
+  const cuota  = i.nCos * tmd;
+  return {
+    mlin, vel, tphCorte, giros, hMan, hCorte, hTot, eff, tVac, tLle, tDes, tCarga, ciclo, effTr,
+    ratio,
+    ratio1: redondear(ratio, 1),                                   // un decimal, redondeo normal
+    total: Math.ceil(i.nCos * ratio - 1e-9),                       // entero hacia arriba (como ROUNDUP del Excel)
+    tmd, cuota,
+    vagones: Math.round(cuota / i.vagon)                           // redondeo normal
+  };
+}
+function redondear(x, d){ const f = Math.pow(10, d); return Math.round((x + Number.EPSILON) * f) / f; }
+// </calc>
+
+/* ===================== INTERFAZ ===================== */
+const DEF = { dist:4, surco:350, tca:22, vVac:20, vLle:15, maniobra:60, descarga:5, horas:10, nCos:4, vagon:27, autovolteo:7 };
+const FIELDS = {
+  gCampo: [
+    {id:'tca',      label:'TCA',                 unit:'t/acre'},
+    {id:'surco',    label:'Largo de surco',      unit:'m'},
+    {id:'maniobra', label:'Tiempo de maniobra',  unit:'seg'},
+    {id:'horas',    label:'Horas efectivas',     unit:'h'},
+    {id:'nCos',     label:'# Cosechadoras',      unit:''}
+  ],
+  gTrans: [
+    {id:'dist',     label:'Distancia a la descarga', unit:'km'},
+    {id:'descarga', label:'Tiempo de descarga',      unit:'min'},
+    {id:'vVac',     label:'Vel. tractor vacío',      unit:'km/h'},
+    {id:'vLle',     label:'Vel. tractor lleno',      unit:'km/h'}
+  ],
+  gCuota: [
+    {id:'vagon',    label:'Peso por vagón',      unit:'t'}
+  ]
+};
+const LS_IN = 'cosecha_inputs_v1', LS_REC = 'cosecha_registros_v1', LS_META = 'cosecha_meta_v1';
+const $ = id => document.getElementById(id);
+function lsGet(k, fallback){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : fallback; }catch(e){ return fallback; } }
+function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
+
+let raw = Object.assign({}, DEF, lsGet(LS_IN, {}));   // valores tal como se escriben
+let records = lsGet(LS_REC, []);
+
+function parse(v){ if(typeof v === 'number') return v; const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : NaN; }
+function current(){ const o = {}; for (const k in DEF) o[k] = parse(raw[k]); return o; }
+const f1 = n => n.toLocaleString('en-US', {minimumFractionDigits:1, maximumFractionDigits:1});
+const f0 = n => n.toLocaleString('en-US', {maximumFractionDigits:0});
+const f2 = n => n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+
+function buildFields(){
+  for (const gid in FIELDS){
+    const g = $(gid);
+    g.innerHTML = '';
+    for (const f of FIELDS[gid]){
+      const d = document.createElement('div');
+      d.className = 'field'; d.id = 'f_' + f.id;
+      d.innerHTML = '<label for="i_'+f.id+'">'+f.label+'</label><div class="row"><input id="i_'+f.id+
+        '" inputmode="decimal" autocomplete="off" value="'+String(raw[f.id]).replace(/"/g,'')+'"><span class="unit">'+f.unit+'</span></div>';
+      g.appendChild(d);
+      d.querySelector('input').addEventListener('input', e => { raw[f.id] = e.target.value; update(); });
+      d.querySelector('input').addEventListener('focus', e => e.target.select());
+    }
+  }
+}
+function syncSeg(){
+  document.querySelectorAll('#seg button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.v) === Number(raw.autovolteo))));
+}
+$('seg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  raw.autovolteo = Number(b.dataset.v); syncSeg(); update();
+});
+
+function update(){
+  const inp = current();
+  for (const gid in FIELDS) for (const f of FIELDS[gid]){
+    const ok = Number.isFinite(inp[f.id]) && inp[f.id] > 0;
+    $('f_' + f.id).classList.toggle('bad', !ok);
+  }
+  lsSet(LS_IN, raw);
+  const r = calcular(inp);
+  const ids = ['rTotal','rCuota','rVagones'];
+  if(!r){
+    $('rRatio').innerHTML = '—<small id="rUnit"></small>';
+    ids.forEach(i => $(i).textContent = '—');
+    $('detail').innerHTML = '<span>Complete todos los datos</span><span>—</span>';
+    return;
+  }
+  $('rRatio').innerHTML = f1(r.ratio1) + '<small id="rUnit">tractores</small>';
+  $('rTotal').textContent = f0(r.total);
+  $('rCuota').textContent = f1(r.cuota);
+  $('rVagones').textContent = f0(r.vagones);
+  const rows = [
+    ['Velocidad de la cosechadora', f2(r.vel) + ' km/h'],
+    ['Cosechadora cortando', f1(r.tphCorte) + ' t/h'],
+    ['Giros por acre', f1(r.giros)],
+    ['Eficiencia cosechadora', f1(r.eff) + ' t/h'],
+    ['Toneladas por día (TMD)', f1(r.tmd) + ' t'],
+    ['Tiempo de carga', f2(r.tCarga) + ' h'],
+    ['Ciclo del autovolteo', f2(r.ciclo) + ' h'],
+    ['Eficiencia por tractor', f1(r.effTr) + ' t/h'],
+    ['Tractores (sin redondear)', f2(r.ratio)]
+  ];
+  $('detail').innerHTML = rows.map(x => '<span>' + x[0] + '</span><span>' + x[1] + '</span>').join('');
+}
+
+/* ----- Registros ----- */
+let toastT;
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(()=>t.classList.remove('show'), 2200); }
+const pad = n => String(n).padStart(2, '0');
+
+function renderList(){
+  $('cnt').textContent = records.length;
+  const l = $('list');
+  if(!records.length){ l.innerHTML = '<div class="empty">Aún no hay registros guardados.</div>'; }
+  else l.innerHTML = records.slice().reverse().map(r =>
+    '<div class="rec"><div class="t"><b>' + esc(r.fecha) + ' ' + esc(r.hora) + ' · ' + esc(r.division || 'Sin división') +
+    (r.frente ? ' · ' + esc(r.frente) : '') + '</b><span>' + r.autovolteo + ' t · ' + f1(r.ratio1) +
+    ' tractores/cosechadora · total ' + r.total + '</span></div><button type="button" data-id="' + r.id + '" aria-label="Eliminar">🗑</button></div>').join('');
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+$('btnSave').addEventListener('click', () => {
+  const inp = current(), r = calcular(inp);
+  if(!r){ toast('Complete todos los datos antes de guardar'); return; }
+  const d = new Date();
+  const meta = { division: $('mDiv').value, frente: $('mFrente').value.trim(), supervisor: $('mSup').value.trim() };
+  lsSet(LS_META, meta);
+  records.push(Object.assign({
+    id: d.getTime(),
+    fecha: d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()),
+    hora: pad(d.getHours()) + ':' + pad(d.getMinutes())
+  }, meta, inp, { eff: r.eff, tmd: r.tmd, ratio1: r.ratio1, total: r.total, cuota: r.cuota, vagones: r.vagones }));
+  if(!lsSet(LS_REC, records)) toast('No se pudo guardar en el teléfono'); else toast('Cálculo guardado');
+  renderList();
+});
+$('list').addEventListener('click', e => {
+  const b = e.target.closest('button[data-id]'); if(!b) return;
+  records = records.filter(r => String(r.id) !== b.dataset.id); lsSet(LS_REC, records); renderList();
+});
+let clearArmed = false, clearT;
+$('btnClear').addEventListener('click', () => {
+  if(!records.length) return;
+  if(!clearArmed){ clearArmed = true; $('btnClear').textContent = 'Toque otra vez para confirmar'; clearT = setTimeout(disarm, 3500); return; }
+  records = []; lsSet(LS_REC, records); renderList(); disarm(); toast('Registros borrados');
+});
+function disarm(){ clearArmed = false; clearTimeout(clearT); $('btnClear').textContent = 'Borrar todos los registros'; }
+$('btnReset').addEventListener('click', () => { raw = Object.assign({}, DEF); buildFields(); syncSeg(); update(); toast('Valores iniciales restablecidos'); });
+['mDiv','mFrente','mSup'].forEach(id => $(id).addEventListener('change', () => lsSet(LS_META, { division:$('mDiv').value, frente:$('mFrente').value, supervisor:$('mSup').value })));
+
+/* ----- Exportar CSV ----- */
+const COLS = [
+  ['Fecha','fecha'],['Hora','hora'],['División','division'],['Frente','frente'],['Supervisor','supervisor'],
+  ['Autovolteo (t)','autovolteo'],['TCA (t/acre)','tca'],['Largo de surco (m)','surco'],['Tiempo de maniobra (seg)','maniobra'],
+  ['Tiempo de descarga (min)','descarga'],['Distancia a descarga (km)','dist'],['Vel. vacío (km/h)','vVac'],['Vel. lleno (km/h)','vLle'],
+  ['Horas efectivas','horas'],['# Cosechadoras','nCos'],['Peso por vagón (t)','vagon'],
+  ['Eficiencia cosechadora (t/h)','eff',2],['TMD por cosechadora (t)','tmd',2],['Tractores por cosechadora','ratio1',1],
+  ['Total tractores','total'],['Cuota (t)','cuota',2],['Vagones','vagones']
+];
+function toCsv(){
+  const q = v => { const s = String(v == null ? '' : v); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
+  const head = COLS.map(c => q(c[0])).join(',');
+  const rows = records.map(r => COLS.map(c => q(c[2] != null && typeof r[c[1]] === 'number' ? r[c[1]].toFixed(c[2]) : r[c[1]])).join(','));
+  return '﻿' + [head].concat(rows).join('\r\n');
+}
+function fileName(){ const d = new Date(); return 'cosecha_' + d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + '.csv'; }
+function download(){
+  const blob = new Blob([toCsv()], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName();
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+}
+$('btnCsv').addEventListener('click', () => { if(!records.length){ toast('No hay registros para exportar'); return; } download(); toast('Archivo generado'); });
+$('btnShare').addEventListener('click', async () => {
+  if(!records.length){ toast('No hay registros para compartir'); return; }
+  const file = new File([toCsv()], fileName(), {type:'text/csv'});
+  try{
+    if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title:'Registros de cosecha'}); return; }
+  }catch(e){ if(e && e.name === 'AbortError') return; }
+  download(); toast('Compartir no está disponible: se descargó el archivo');
+});
+
+/* ----- Estado de conexión y offline ----- */
+function net(){
+  const on = navigator.onLine;
+  $('net').classList.toggle('offline', !on);
+  $('netTxt').textContent = on ? 'En línea' : 'Sin conexión';
+}
+addEventListener('online', net); addEventListener('offline', net);
+if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+
+/* ----- Inicio ----- */
+(function init(){
+  const m = lsGet(LS_META, {});
+  $('mDiv').value = m.division || ''; $('mFrente').value = m.frente || ''; $('mSup').value = m.supervisor || '';
+  buildFields(); syncSeg(); renderList(); net(); update();
+})();
+</script>
+</body>
+</html>
